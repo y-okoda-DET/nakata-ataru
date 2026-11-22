@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ボキャチェキ</title>
+<meta name="description" content="言葉が一つずつ出てきます。意味がわかるなら右へ、わからなければ左へ。ときどき抜き打ちあり。あなたは何段？">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ボキャチェキ　日本語語彙力テスト（？）">
+<meta property="og:description" content="意味がわかるなら右へ、わからなければ左へ。約3分で、見てわかる二字熟語の数を推定します。あなたは何段？">
+<meta property="og:url" content="https://nakata-ataru.com/voca-check/play/">
+<meta property="og:image" content="https://nakata-ataru.com/voca-check/og/default.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&family=Shippori+Mincho:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 白い紙に、縦組みの明朝ひと文字ずつ。罫線は髪の毛一本。朱は「判定の瞬間」と結果にだけ使う。装飾は持たず、余白と組版で見せる */
+:root{
+  --paper:#F7F7F4;
+  --ink:#151515;
+  --gray:#8E8E8A;
+  --hair:#D8D8D3;
+  --red:#D4261C;
+  --mincho:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;
+  --gothic:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;
+  --latin:"Jost","Futura","Helvetica Neue",sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--paper);color:var(--ink);font-family:var(--gothic);font-weight:400;font-size:15px;line-height:1.8;letter-spacing:.04em;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
+main{max-width:440px;min-height:100%;margin:0 auto;padding:0 24px;display:flex;flex-direction:column}
+section{flex:1;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;letter-spacing:inherit;-webkit-user-select:none;user-select:none}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:1px solid var(--ink);outline-offset:4px}
+[hidden]{display:none!important}
+p{margin:0}
+
+/* 柱（ページ上下の細い帯） */
+.head,.foot{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;letter-spacing:.14em;color:var(--gray)}
+.head{padding:22px 0 14px;border-bottom:1px solid var(--hair)}
+.foot{padding:14px 0 22px;border-top:1px solid var(--hair);margin-top:auto}
+.disclaimer{font-size:10.5px;line-height:1.9;color:var(--gray);letter-spacing:.04em;margin:-8px 0 24px}
+.latin{font-family:var(--latin);font-weight:400;letter-spacing:.18em;text-transform:uppercase}
+.progress{position:relative;height:1px;background:var(--hair);margin-top:-1px}
+.progress i{position:absolute;left:0;top:0;height:1px;background:var(--ink);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+
+/* ---- スタート ---- */
+.start-wrap{flex:1;display:flex;flex-direction:column;justify-content:center;padding:36px 0 28px}
+.start-body{display:flex;flex-direction:column;padding:0 0 36px}
+.title{font-family:var(--gothic);font-weight:500;font-size:clamp(34px,10.5vw,44px);letter-spacing:.14em;line-height:1.25;margin:0}
+.subtitle{margin-top:14px;font-size:13px;letter-spacing:.2em;color:var(--gray)}
+.lead{margin-top:32px;font-size:15px;line-height:2.1;text-align:center}
+.subtitle{white-space:nowrap}
+.sample{position:relative;writing-mode:vertical-rl;font-family:var(--mincho);font-weight:800;font-size:clamp(84px,28vw,132px);line-height:1;letter-spacing:.08em;align-self:center;margin:40px 0 8px}
+.dot{position:absolute;top:.08em;right:-18px;width:10px;height:10px;border-radius:50%;background:var(--red);transform:scale(0);transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+.sample .dot{transform:none}
+.go{display:flex;justify-content:space-between;align-items:center;width:100%;padding:20px 0;border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);font-size:17px;font-weight:500;letter-spacing:.24em}
+.go .arrow{font-family:var(--latin);font-weight:300;font-size:22px;transition:transform .3s}
+.go:hover .arrow{transform:translateX(6px)}
+
+/* ---- プレイ ---- */
+.play-body{flex:1;position:relative;display:flex;align-items:center;justify-content:center;min-height:380px;touch-action:none;overflow:hidden}
+.word{writing-mode:vertical-rl;font-family:var(--mincho);font-weight:800;font-size:clamp(104px,34vw,150px);line-height:1;letter-spacing:.1em;
+  position:relative;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .45s,color .3s;will-change:transform}
+.word.enter{animation:enter .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes enter{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.word.yes .dot{transform:none}
+.word.no{color:var(--hair)}
+.side{position:absolute;top:50%;font-size:12px;letter-spacing:.3em;color:var(--gray);opacity:0;transition:opacity .2s;writing-mode:vertical-rl}
+.side.l{left:0;transform:translateY(-50%)}
+.side.r{right:0;transform:translateY(-50%);color:var(--red)}
+.note{position:absolute;top:18px;left:0;right:0;text-align:center;font-size:12px;letter-spacing:.3em;color:var(--gray);opacity:0;transition:opacity .4s}
+.note.show{opacity:1}
+.choice{display:grid;grid-template-columns:1fr 1px 1fr;border-top:1px solid var(--ink)}
+.choice::before{content:"";grid-column:2;background:var(--hair);margin:14px 0}
+.choice button{padding:24px 0 26px;font-size:16px;font-weight:500;letter-spacing:.24em;display:flex;align-items:center;justify-content:center;gap:12px;transition:color .2s}
+.choice .b-no{grid-column:1;grid-row:1}
+.choice .b-yes{grid-column:3;grid-row:1}
+.choice .arrow{font-family:var(--latin);font-weight:300;font-size:18px;color:var(--gray)}
+.choice button:disabled{color:var(--hair);cursor:default}
+.choice button:disabled .arrow{color:var(--hair)}
+
+/* 抜き打ち */
+.check{position:relative;width:100%;align-self:stretch;display:flex;flex-direction:column;gap:18px;padding:26px 0 20px;animation:fade .4s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.check .ask{font-size:13px;letter-spacing:.28em;color:var(--red);font-weight:500;text-align:center}
+.check .vw{font-family:var(--mincho);font-weight:800;font-size:64px;line-height:1.1;letter-spacing:.14em;text-align:center;padding-left:.14em}
+.check ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--hair)}
+.check li{border-bottom:1px solid var(--hair)}
+.check .opt{display:grid;grid-template-columns:2.2em 1fr;width:100%;text-align:left;padding:13px 0;font-size:14.5px;line-height:1.6;letter-spacing:.04em;transition:color .2s}
+.check .opt .n{font-family:var(--mincho);font-weight:700;color:var(--gray);position:relative}
+@media (hover:hover){.check .opt:hover:not(:disabled){color:var(--red)}}
+.check .opt:disabled{cursor:default}
+.check .opt.dim{color:var(--hair)}
+.check .opt.dim .n{color:var(--hair)}
+.check .opt.right .n::before{content:"";position:absolute;left:-7px;top:-3px;width:28px;height:28px;border:1.5px solid var(--red);border-radius:50%;animation:ring .35s cubic-bezier(.2,.8,.2,1)}
+.check .opt.right{color:var(--ink)}
+.check .opt.wrong span:last-child{text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:1.5px}
+@keyframes ring{from{transform:scale(1.6);opacity:0}to{transform:none;opacity:1}}
+.check .res{text-align:center;font-size:12px;letter-spacing:.24em;color:var(--gray);min-height:1.8em}
+
+/* ---- 結果 ---- */
+.result-top{display:grid;grid-template-columns:1fr auto;gap:16px;padding:36px 0 28px;border-bottom:1px solid var(--hair)}
+.kicker{font-size:11px;letter-spacing:.3em;color:var(--gray)}
+.big-title{writing-mode:vertical-rl;font-family:var(--mincho);font-weight:800;font-size:clamp(64px,19vw,84px);line-height:1;letter-spacing:.12em;grid-column:2;grid-row:1/4;align-self:start}
+.comment{font-family:var(--mincho);font-weight:500;font-size:14px;line-height:2;margin-top:6px;color:#444}
+.t-name{font-family:var(--mincho);font-weight:800;font-size:26px;letter-spacing:.1em;line-height:1.4;margin-top:4px}
+.rare{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
+.rare-w{font-family:var(--mincho);font-weight:800;font-size:64px;line-height:1;letter-spacing:.08em}
+.rare-c{font-size:12px;color:var(--gray);line-height:1.8;padding-bottom:4px}
+.rare-c b{font-family:var(--latin);font-weight:400;font-size:20px;color:var(--red);letter-spacing:.04em}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.badge{border:1px solid var(--red);color:var(--red);font-size:12px;letter-spacing:.16em;padding:5px 12px}
+.badge.none{border-color:var(--hair);color:var(--gray)}
+.figure{margin-top:6px}
+.figure .num{font-family:var(--latin);font-weight:300;font-size:clamp(38px,12vw,50px);letter-spacing:.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.figure .num small{font-family:var(--gothic);font-weight:400;font-size:14px;letter-spacing:.1em;margin-left:6px}
+.figure .cap{font-size:12px;color:var(--gray);letter-spacing:.08em;margin-top:6px;line-height:1.7}
+.radar{display:block;width:100%;height:auto;margin:20px 0 8px}
+.block{padding:26px 0;border-bottom:1px solid var(--hair)}
+.block h2{font-size:11px;font-weight:400;letter-spacing:.3em;color:var(--gray);margin:0 0 16px}
+.fakes{display:flex;flex-wrap:wrap;gap:6px 22px}
+.fake{font-family:var(--mincho);font-weight:800;font-size:30px;letter-spacing:.08em;text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:2px}
+.fake.ok{text-decoration:none;color:var(--hair)}
+.rows{display:grid;grid-template-columns:1fr auto;row-gap:0}
+.rows div{padding:10px 0;border-bottom:1px solid var(--hair);font-size:13px}
+.rows div:nth-child(even){font-family:var(--latin);font-size:17px;font-weight:400;text-align:right;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.rows div:nth-last-child(-n+2){border-bottom:0}
+.share-img{width:100%;display:block;border:1px solid var(--hair);margin-top:14px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.steps li{display:flex;gap:10px;align-items:baseline}
+.steps span{font-family:var(--latin);color:var(--red);font-size:14px}
+.links a{background:var(--ink);color:var(--paper)!important}
+.hint{font-size:11px;color:var(--gray);letter-spacing:.1em;margin-top:10px}
+.links{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);margin-top:20px}
+.links>*{padding:18px 0;text-align:center;font-size:14px;font-weight:500;letter-spacing:.2em;text-decoration:none;color:var(--ink)}
+.links>*:first-child{border-right:1px solid var(--ink)}
+.msg{font-size:12px;color:var(--gray);text-align:center;min-height:1.6em;margin-top:8px}
+textarea{width:100%;font:inherit;font-size:13px;border:1px solid var(--hair);background:#fff;padding:10px;color:var(--ink);margin-top:8px}
+.again{display:flex;justify-content:space-between;width:100%;padding:20px 0;font-size:15px;font-weight:500;letter-spacing:.24em;border-bottom:1px solid var(--hair)}
+details{padding:20px 0}
+summary{font-size:13px;letter-spacing:.16em;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"＋";float:right;color:var(--gray)}
+details[open] summary::after{content:"－"}
+details h3{font-size:12px;font-weight:500;letter-spacing:.2em;margin:22px 0 6px}
+details p,details li{font-size:13px;line-height:1.95;color:#444}
+details ul{padding-left:1.1em;margin:0}
+code{font-family:var(--latin);font-size:12px}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<!-- スタート -->
+<section id="s-start">
+  <div class="head"><span class="latin">Vocabulary Check</span><span>試作版</span></div>
+  <div class="start-wrap">
+  <div class="start-body">
+    <div>
+      <h1 class="title">ボキャ<br>チェキ</h1>
+      <p class="subtitle">日本語語彙力テスト（？）</p>
+    </div>
+    <div class="sample" aria-hidden="true">齟齬<span class="dot"></span></div>
+    <p class="lead">言葉がひとつずつ出てきます。<br>意味がわかるなら右へ、わからなければ左へ。</p>
+  </div>
+  <button id="b-start" class="go" type="button"><span>はじめる</span><span class="arrow">→</span></button>
+  </div>
+  <div class="foot"><span>約三分</span><span>語彙表　国立国語研究所 BCCWJ</span></div>
+  <p class="disclaimer">語彙研究で使われている測定手法（ニセ語を混ぜた自己申告と抜き打ち確認）をもとにした、研究的な遊びです。結果は少ない問題からの推定で、語彙力や国語力を判定・保証するものではありません。回答は端末の中だけで計算し、どこにも送信しません。</p>
+</section>
+
+<!-- プレイ -->
+<section id="s-play" hidden>
+  <div class="head"><span>ボキャチェキ</span><button id="b-snd" type="button" aria-pressed="true">音　あり</button></div>
+  <div class="progress"><i id="prog" style="width:0"></i></div>
+  <div class="play-body" id="stage">
+    <span class="side l">知らない</span><span class="side r">知ってる</span>
+    <p class="note" id="note"></p>
+    <div class="word" id="word"></div>
+  </div>
+  <div class="choice">
+    <button id="b-no" class="b-no" type="button"><span class="arrow">←</span>知らない</button>
+    <button id="b-yes" class="b-yes" type="button">知ってる<span class="arrow">→</span></button>
+  </div>
+  <div style="height:22px"></div>
+</section>
+
+<!-- 結果 -->
+<section id="s-result" hidden>
+  <div class="head"><span>ボキャチェキ</span><span>結果</span></div>
+  <div class="result-top">
+    <div>
+      <p class="kicker">ボキャ段位</p>
+      <div class="figure">
+        <div class="num" id="r-num"></div>
+        <p class="cap">見てわかる二字熟語の推定数<br><span id="r-range"></span>（BCCWJによく出る二字熟語 26,557語のうち）</p>
+      </div>
+      <p class="kicker" style="margin-top:26px">称号</p>
+      <p class="t-name" id="r-title"></p>
+      <p class="comment" id="r-comment"></p>
+    </div>
+    <div class="big-title" id="r-dan"></div>
+  </div>
+  <div class="block">
+    <h2>結果をシェア</h2>
+    <img id="r-card" class="share-img" alt="シェア用の結果画像">
+    <p class="hint">リンクを貼ると、この結果カードが表示されます。画像は長押し（パソコンは右クリック）で保存もできます。</p>
+    <div class="links">
+      <a id="b-x" href="#" target="_blank" rel="noopener">Xでポスト →</a>
+      <button id="b-copy" type="button">リンクをコピー</button>
+    </div>
+    <p class="msg" id="copy-msg" role="status"></p>
+    <textarea id="r-text" rows="5" readonly hidden></textarea>
+  </div>
+  <div class="block" id="b-rare">
+    <h2 id="rare-head">あなたが知っていた最難語</h2>
+    <div class="rare"><span class="rare-w" id="r-rare"></span><span class="rare-c" id="r-rare-c"></span></div>
+  </div>
+  <div class="block" id="b-badges">
+    <h2>獲得バッジ</h2>
+    <div class="badges" id="r-badges"></div>
+  </div>
+  <svg class="radar" id="r-radar" viewBox="0 0 400 330" role="img" aria-label="4つの軸のレーダーチャート"></svg>
+  <div class="block">
+    <h2 id="fake-head">「知ってる」と言ったニセ語</h2>
+    <div class="fakes" id="r-fakes"></div>
+  </div>
+  <div class="block">
+    <h2>内訳</h2>
+    <div class="rows" id="r-rows"></div>
+  </div>
+  <button id="b-retry" class="again" type="button"><span>もう一度</span><span class="latin" style="font-weight:300">→</span></button>
+  <details>
+    <summary>この数字の出し方</summary>
+    <h3>測っているもの</h3>
+    <p>見て意味がわかる二字熟語の広さのざっくり推定と、「知ってる」と言いやすいかどうかの傾向です。話す力・書く力・使いこなしは測っていません。タイトルの「（？）」はそういう意味です。</p>
+    <h3>出題する言葉</h3>
+    <p>国立国語研究所『現代日本語書き言葉均衡コーパス』（BCCWJ）の短単位語彙表から、二字の漢語（普通名詞・形状詞、頻度10以上）26,557語を取り出し、よく出る順に6段階（1,000／2,000／3,000／4,000／6,000／10,557語）に分けました。各段階から無作為に選んだ候補のうち、語の断片や固有名詞的なものを除いた16語ずつが出題候補です。ニセ語は、出題語の漢字を組み替えて作り、BCCWJの語彙表にないことを確かめたものです。</p>
+    <h3>4つの軸</h3>
+    <ul>
+      <li>語数：推定した語数 ÷ 26,557語</li>
+      <li>難語：いちばん出現の少ない2段階の語を知っている割合</li>
+      <li>見破り：1 − ニセ語の選択率 ÷ 実在語の選択率。何も選ばなくても全部選んでも0</li>
+      <li>正直：「知ってる」と言った語のうち、本当に知っていた割合（抜き打ちから推定、当てずっぽう分は差し引き）</li>
+    </ul>
+    <h3>計算の根拠</h3>
+    <p>ニセ語を混ぜた自己申告テストは、語学テスト研究（Meara &amp; Buxton 1987）と「知ったかぶり」研究（Paulhus ほか 2003）で使われている方法です。称号は、推定語数（8,000語未満／16,000語未満／それ以上）と、申告の確かさ（ニセ語を選んだ数と、抜き打ちから推定した正直さ）の組み合わせで決まります。段位は推定語数3,000語ごとで、9,000語までは級、そこからは段です（25,500語以上は名人）。抜き打ちは20問です。正答率は4択の当てずっぽう分を <code>(p − 0.25) / 0.75</code> で差し引き、問題数が少ないぶんは控えめな事前値で平滑化します（とくに「知らない」と答えた語のまぐれ当たりが推定を押し上げないよう、強めに抑えています）。推定語数は、段階ごとに「申告×的中率＋非申告×非申告語の正答率」を出して段階の語数を掛け、合計したものです。幅は回答の再標本化による80%区間です。</p>
+    <h3>注意</h3>
+    <ul>
+      <li>1回分は語も抜き打ちも少ないので、数千語単位でぶれます。</li>
+      <li>対象は書き言葉の二字熟語です。和語・外来語・話し言葉は含みません。</li>
+      <li>既存の語彙テストとの比較（妥当性の検証）はまだです。</li>
+    </ul>
+  </details>
+  <div class="foot"><span class="latin">Vocabulary Check</span><span>試作版</span></div>
+</section>
+
+</main>
+<script>
+/* ===== データ：BCCWJ語彙表（国立国語研究所）の頻度で段階分け。各段階から無作為抽出した候補のうち、語の断片や固有名詞的なものを除いて16語ずつ ===== */
+// BCCWJ短単位語彙表から、二字の漢語（普通名詞・形状詞、頻度10以上）26,557語を頻度順に6段階に分けた各段階の語数
+const BAND_SIZE=[1000,2000,3000,4000,6000,10557];
+const TOTAL=BAND_SIZE.reduce((a,b)=>a+b,0);
+const WORDS=[[1, "記述", "物事を文章に書き記すこと", 3498], [1, "編集", "材料を集めて本や番組などにまとめること", 5748], [1, "不足", "必要な量に足りないこと", 6342], [1, "事態", "物事のなりゆきや状況", 5353], [1, "記憶", "物事を覚えておくこと", 7888], [1, "確実", "たしかで間違いがないこと", 5030], [1, "挨拶", "人と会ったときや別れるときに交わす言葉や動作", 5334], [1, "加工", "手を加えて別の物に作り変えること", 4282], [1, "政策", "政府などが目標を実現するための方針", 13453], [1, "設備", "必要な建物や機械などを備えつけること", 7016], [1, "格好", "外から見た姿や形", 6432], [1, "参考", "判断や考えの手がかりにすること", 10241], [1, "強調", "特に目立つように強く示すこと", 3636], [1, "拡大", "広げて大きくすること", 9784], [1, "精神", "心のはたらき", 15054], [1, "交換", "取りかえること", 7793], [2, "軌道", "天体や物体が動く道筋", 1478], [2, "落下", "高い所から落ちること", 951], [2, "抽象", "共通する性質を抜き出してとらえること", 1224], [2, "滞在", "よその土地にしばらくとどまること", 2228], [2, "対比", "二つを並べて違いを比べること", 935], [2, "類似", "互いに似ていること", 1509], [2, "集落", "人家が集まっている所", 2269], [2, "色彩", "いろどり", 1130], [2, "幻想", "現実にないことを思い描くこと", 1340], [2, "消滅", "消えてなくなること", 2110], [2, "先祖", "その家の昔の代の人々", 1260], [2, "疾患", "病気", 2792], [2, "添付", "書類などに付け加えること", 1420], [2, "縮小", "縮めて小さくすること", 2008], [2, "任意", "その人の自由な意思に任せること", 1739], [2, "提示", "差し出して見せること", 2400], [3, "不吉", "縁起が悪いこと", 389], [3, "方角", "東西南北などの向き", 721], [3, "眼下", "目の下に見下ろす所", 322], [3, "用件", "用事の内容", 467], [3, "晩年", "一生の終わりに近い時期", 784], [3, "修繕", "壊れた所を直すこと", 520], [3, "出費", "お金を出すこと。その費用", 535], [3, "遺物", "昔の人が残した物", 477], [3, "錯誤", "事実と考えが食い違うこと。誤り", 712], [3, "真意", "本当の気持ちや意図", 446], [3, "丁重", "礼儀正しく手厚いこと", 377], [3, "主宰", "集団の上に立って全体を取りまとめること", 504], [3, "側近", "権力者のそば近くに仕える人", 500], [3, "遮断", "さえぎって流れを止めること", 632], [3, "選別", "基準に従ってより分けること", 461], [3, "能率", "一定時間にできる仕事の割合", 569], [4, "所作", "身のこなしやふるまい", 142], [4, "風格", "その人に自然に備わる品格や味わい", 250], [4, "音信", "便りや連絡", 131], [4, "空席", "空いている席", 211], [4, "転機", "物事が大きく変わるきっかけ", 271], [4, "周遊", "あちこちを旅して回ること", 263], [4, "精鋭", "選び抜かれた強い人々", 197], [4, "遷移", "状態が移り変わること", 144], [4, "既製", "注文ではなく前もって作ってあること", 166], [4, "動乱", "世の中が乱れて争いが起こること", 228], [4, "概略", "おおよその内容", 294], [4, "通例", "一般にそうであること", 295], [4, "慈善", "困っている人を援助すること", 248], [4, "不詳", "くわしいことがわからないこと", 255], [4, "形相", "激しい感情の表れた顔つき", 254], [4, "石碑", "文字を刻んで建てた石", 222], [5, "専横", "わがままに権力をふるい、勝手に物事を決めること", 50], [5, "朴訥", "飾り気がなく、口数が少ないこと", 69], [5, "明媚", "景色が清らかで美しいこと", 62], [5, "家禽", "肉や卵をとるために人が飼う鳥", 49], [5, "至誠", "この上なく誠実な心", 64], [5, "悶絶", "もだえ苦しんで気を失うこと", 57], [5, "狭量", "心が狭く、人を受け入れる度量がないこと", 49], [5, "知己", "自分をよく理解してくれる人", 118], [5, "擬態", "ほかの物や生き物に姿を似せること", 57], [5, "闊歩", "大股でゆうゆうと歩くこと", 113], [5, "衰亡", "衰えてほろびること", 51], [5, "怨恨", "深いうらみ", 67], [5, "及第", "試験に合格すること", 115], [5, "楼閣", "高く造った立派な建物", 79], [5, "割拠", "それぞれが土地を占めて勢力を張ること", 75], [5, "刻限", "定められた時刻", 54], [6, "管見", "狭い見識。自分の意見をへりくだって言う語", 29], [6, "安閑", "のんびりと静かなさま。何もせずぼんやりしているさま", 18], [6, "横死", "事故や災難で思いがけない死に方をすること", 41], [6, "峻険", "山などが高く険しいこと", 25], [6, "盲従", "よく考えずに人の言いなりになること", 17], [6, "蝟集", "多くのものが一か所に群がり集まること", 35], [6, "凡俗", "平凡で取り柄がないこと", 22], [6, "怨嗟", "うらみなげくこと", 30], [6, "愚昧", "愚かで道理に暗いこと", 24], [6, "鞭撻", "強く励ますこと", 44], [6, "二心", "裏切ろうとする心", 30], [6, "瑞祥", "めでたいことが起こるしるし", 12], [6, "磊落", "小さなことにこだわらず、さっぱりしていること", 44], [6, "塗炭", "泥にまみれ火に焼かれるような、ひどい苦しみ", 17], [6, "隠然", "表には出ないが、陰で力を持っているさま", 37], [6, "鎮撫", "反乱などをしずめ、人々を落ち着かせること", 41]].map(([band,w,def,freq])=>({band,w,def,freq,real:true}));
+const FAKES=["凡移", "刻近", "加閑", "幻祥", "拡限", "政詳", "晩絶", "概従", "消機", "添滅", "滞滅", "狭宰", "瑞険", "精宰", "編遊", "能閣", "色誤", "衰策", "遷閑", "音閑", "風歩", "闊彩", "確閣", "疾閑", "凡断", "周横", "修鋭", "主誤", "交誠", "怨道"].map(w=>({w,real:false}));
+const PER_BAND=10, N_FAKE=15, N_QUIZ=20, N_QUIZ_CLAIMED=12, PAGES=3;
+
+/* ===== 計算（純粋関数） ===== */
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function normInv(p){ // Acklam
+  const a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.357751867269,-30.66479806614716,2.506628277459239],
+  b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771972,-13.28068155288572],
+  c=[-0.007784894002430293,-0.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],
+  d=[0.007784695709041462,0.3224671290700398,2.445134137142996,3.754408661907416],pl=0.02425;
+  let q,r;
+  if(p<pl){q=Math.sqrt(-2*Math.log(p));return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}
+  if(p>1-pl){q=Math.sqrt(-2*Math.log(1-p));return-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}
+  q=p-0.5;r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+}
+function corrAcc(arr,prior,w){ // 4択の当てずっぽう補正 → 問題数が少ないので事前値 prior（重み w 問分）で平滑化
+  const n=arr.length; if(!n) return prior;
+  const k=arr.reduce((s,x)=>s+x,0), raw=Math.max(0,(k/n-0.25)/0.75);
+  return (n*raw+w*prior)/(n+w);
+}
+function estimate(claimsByBand,qc,qu){ // claimsByBand: [[0/1 x10] x6], qc/qu: [{band,ok}]
+  const oks=a=>a.map(x=>x.ok);
+  const ac=corrAcc(oks(qc),0.9,2), au=corrAcc(oks(qu),0.05,12);
+  // 的中率は易しい段階(1-3)と難しい段階(4-6)で別に出し、全体の値へ寄せて平滑化
+  const acG=[qc.filter(x=>x.band<=3),qc.filter(x=>x.band>=4)].map(g=>corrAcc(oks(g),ac,2));
+  const auG=[qu.filter(x=>x.band<=3),qu.filter(x=>x.band>=4)].map(g=>corrAcc(oks(g),au,8));
+  let V=0; const known=[];
+  claimsByBand.forEach((arr,b)=>{
+    const H=arr.reduce((s,x)=>s+x,0)/arr.length;
+    const g=b<3?0:1, k=H*acG[g]+(1-H)*auG[g]; known.push(k); V+=BAND_SIZE[b]*k;
+  });
+  return {V,known,ac,au,acG};
+}
+function resample(a){return a.map(()=>a[Math.floor(Math.random()*a.length)]);}
+function score(state){
+  const claimsByBand=[0,1,2,3,4,5].map(b=>state.real.filter(x=>x.band===b+1).map(x=>state.claimed.has(x.w)?1:0));
+  const qc=state.answers.filter(a=>a.claimed).map(a=>({band:a.band,ok:a.ok?1:0}));
+  const qu=state.answers.filter(a=>!a.claimed).map(a=>({band:a.band,ok:a.ok?1:0}));
+  const est=estimate(claimsByBand,qc,qu);
+  const hits=claimsByBand.flat().reduce((s,x)=>s+x,0), nReal=claimsByBand.flat().length;
+  const fa=state.fakes.filter(x=>state.claimed.has(x.w)).length, nFake=state.fakes.length;
+  const H=(hits+0.5)/(nReal+1), F=(fa+0.5)/(nFake+1);
+  const dprime=normInv(H)-normInv(F), bias=(normInv(H)+normInv(F))/2;
+  const sims=[];
+  for(let i=0;i<500;i++) sims.push(estimate(claimsByBand.map(resample),resample(qc),resample(qu)).V);
+  sims.sort((a,b)=>a-b);
+  const lo=sims[Math.floor(sims.length*0.1)], hi=sims[Math.floor(sims.length*0.9)];
+  const clamp=x=>Math.max(0,Math.min(100,Math.round(x)));
+  // 正直：申告した語の「本当に知っていた割合」。抜き打ちは難しい語を多めに出すので、段階ごとの申告数で重みづけし直す
+  const nClaimEasy=claimsByBand.slice(0,3).flat().reduce((s,x)=>s+x,0), nClaimHard=hits-nClaimEasy;
+  const honestV=hits?(nClaimEasy*est.acG[0]+nClaimHard*est.acG[1])/hits:null;
+  // 見破り：実在語を選んだ率 Hr に比べて、ニセ語を選んだ率 Fr がどれだけ低いか（1 − Fr/Hr）。何も選ばなければ0
+  const Hr=hits/nReal, Fr=fa/nFake, catchV=hits?Math.max(0,1-Fr/Hr):0;
+  const axes=[
+    {name:"語数",v:clamp(est.V/TOTAL*100)},
+    {name:"難語",v:clamp((est.known[4]+est.known[5])/2*100)},
+    {name:"見破り",v:clamp(catchV*100)},
+    {name:"正直",v:honestV==null?0:clamp(honestV*100)}
+  ];
+  // 称号：知っている量（3段階）× 申告の確かさ（3段階）で9種類。ニセ語と抜き打ちの両方を見る
+  const K=est.V>=16000?2:est.V>=8000?1:0;
+  const hon=honestV==null?0.7:honestV;
+  const I=(fa<=1&&hon>=0.8)?2:(Fr>=0.34||hon<0.5)?0:1;
+  const T=[
+    [["ハッタリ王","存在しない言葉まで知っていた。ある意味、才能。"],["のびしろの人","これから伸びる人。本を一冊読むたびに増えていきます。"],["正直者","わからない言葉をわからないと言える。それがいちばん強い。"]],
+    [["背伸び上手","ちょっと背伸びして「知ってる」と言いがち。"],["言葉の中堅","よく出る言葉はしっかり押さえている。難しい語はこれから。"],["堅実な読み手","知っている言葉を、知っていると正しく言える人。"]],
+    [["大風呂敷","知識は本物。でも、知らない言葉まで知っている顔をしがち。"],["博覧強記","知っている範囲がとても広い。たまに勢いで答えるのはご愛嬌。"],["生き字引","広く知っていて、しかも申告が正確。歩く国語辞典。"]]
+  ];
+  let [title,comment]=T[K][I];
+  if(Fr>=0.6){title="ハッタリ王";comment="存在しない言葉まで知っていた。ある意味、才能。";}
+  if(hits<=5){title="無の境地";comment="ほとんど選ばなかったので、判定材料が少なめ。次は思い切って選んでみて。";}
+  // 段位：推定語数 3,000語ごと（9,000語までは級、そこから段）
+  const DAN=[[3000,"三級"],[6000,"二級"],[9000,"一級"],[12000,"初段"],[15000,"二段"],[18000,"三段"],[21000,"四段"],[24000,"五段"],[25500,"六段"],[Infinity,"名人"]];
+  const danIdx=DAN.findIndex(d=>est.V<d[0]), dan=DAN[danIdx][1];
+  // 知っていた最難語：抜き打ちで正解した語のうち最も出現が少ないもの。なければ「知ってる」と答えた語から
+  const okWords=state.answers.filter(a=>a.ok&&a.claimed&&a.w).map(a=>state.real.find(x=>x.w===a.w)).filter(Boolean);
+  const claimedReal=state.real.filter(x=>state.claimed.has(x.w));
+  const pickMin=arr=>arr.reduce((m,x)=>!m||x.freq<m.freq?x:m,null);
+  const rare=pickMin(okWords)||pickMin(claimedReal);
+  const rareVerified=!!pickMin(okWords);
+  // バッジ
+  const badges=[];
+  if(fa===0&&hits>=10) badges.push("ニセ語を全部見破った");
+  if(state.answers.length>=15&&state.answers.every(a=>a.ok)) badges.push("抜き打ち全問正解");
+  if(okWords.some(x=>x.band===6)) badges.push("難語ハンター");
+  if(honestV!=null&&honestV>=0.95&&hits>=20) badges.push("申告に嘘なし");
+  return {V:est.V,lo,hi,axes,title,comment,danIdx,titleIdx:TITLE_NAMES.indexOf(title),fa,nFake,dprime,bias,dan,rare,rareVerified,badges,
+    honest:honestV==null?null:Math.round(honestV*100)};
+}
+const TITLE_NAMES=["ハッタリ王","のびしろの人","正直者","背伸び上手","言葉の中堅","堅実な読み手","大風呂敷","博覧強記","生き字引","無の境地"];
+const DAN_NAMES=["三級","二級","一級","初段","二段","三段","四段","五段","六段","名人"];
+function fmtWords(n){
+  n=Math.max(0,n);
+  if(n>=10000) return (Math.round(n/1000)/10).toFixed(1)+"万";
+  return (Math.round(n/100)*100).toLocaleString("ja-JP");
+}
+
+
+/* ===== 画面 ===== */
+if(typeof document!=="undefined"){
+const $=id=>document.getElementById(id);
+const TARGET={ce:7,ch:7,ue:3,uh:3};
+const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+let S=null, busy=false;
+
+/* 音：紙をめくる程度の小さな音だけ */
+let AC=null, soundOn=true;
+function audio(){ if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){AC=null;}} return AC; }
+function tone(f,dur,vol){ const a=audio(); if(!a||!soundOn) return; try{
+  const o=a.createOscillator(),g=a.createGain(),t=a.currentTime; o.type="sine"; o.frequency.setValueAtTime(f,t);
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.005); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t+dur+.02);}catch(e){} }
+const sfx={yes(){tone(1320,.09,.05);buzz(6);},no(){tone(660,.08,.035);},ask(){tone(880,.18,.05);setTimeout(()=>tone(1175,.22,.05),110);buzz(12);},
+  right(){tone(1568,.25,.05);buzz(10);},wrong(){tone(330,.25,.05);buzz([20,30,20]);}};
+function buzz(p){try{if(soundOn&&navigator.vibrate)navigator.vibrate(p);}catch(e){}}
+
+function show(id){["s-start","s-play","s-result"].forEach(s=>$(s).hidden=(s!==id));window.scrollTo(0,0);}
+function key(item,claimed){return (claimed?"c":"u")+(item.band<=3?"e":"h");}
+function note(t){const n=$("note");n.textContent=t;n.classList.add("show");setTimeout(()=>n.classList.remove("show"),1600);}
+
+function newGame(){
+  audio();
+  const real=[];
+  for(let b=1;b<=6;b++) real.push(...shuffle(WORDS.filter(x=>x.band===b)).slice(0,PER_BAND));
+  const fakes=shuffle(FAKES).slice(0,N_FAKE);
+  S={real,fakes,deck:shuffle([...real,...fakes]),i:0,claimed:[],answers:[],checked:[],done:{ce:0,ch:0,ue:0,uh:0},extra:[],phase:"swipe"};
+  show("s-play"); attachSwipe(); renderWord(); note("左右にスワイプしても選べます");
+}
+function claimedSet(){return new Set(S.claimed);}
+function remainingReal(g){return S.deck.slice(S.i+1).filter(x=>x.real&&((g==="e")===(x.band<=3))).length;}
+function shouldCheck(item,claimed){
+  if(!item.real) return false;
+  const k=key(item,claimed), need=TARGET[k]-S.done[k]; if(need<=0) return false;
+  const g=item.band<=3?"e":"h";
+  const seen=S.deck.slice(0,S.i).filter(x=>x.real&&((g==="e")===(x.band<=3)));
+  const cs=claimedSet(); const rate=(seen.filter(x=>cs.has(x.w)).length+1)/(seen.length+2);
+  const expected=remainingReal(g)*(claimed?rate:1-rate);
+  return Math.random()<Math.min(1,need/Math.max(1,expected));
+}
+function wordEl(){
+  let w=$("word"); if(!w){const st=$("stage");st.querySelectorAll(".check").forEach(x=>x.remove());
+    w=document.createElement("div");w.className="word";w.id="word";st.appendChild(w);attachSwipe();}
+  return w;
+}
+function renderWord(){
+  const w=wordEl(); const item=S.deck[S.i];
+  w.className="word"; w.style.transition="none"; w.style.transform=""; w.style.opacity="";
+  void w.offsetWidth; w.style.transition=""; w.innerHTML=item.w+'<span class="dot"></span>'; w.classList.add("enter");
+  $("prog").style.width=(S.i/S.deck.length*100)+"%";
+  sideOpacity(0,0); setButtons(true); busy=false;
+}
+function setButtons(on){$("b-no").disabled=!on;$("b-yes").disabled=!on;}
+function sideOpacity(l,r){document.querySelector(".side.l").style.opacity=l;document.querySelector(".side.r").style.opacity=r;}
+let swipeBound=false;
+function attachSwipe(){
+  if(swipeBound) return; swipeBound=true;
+  const st=$("stage"); let x0=null,dx=0,t0=0;
+  st.addEventListener("pointerdown",e=>{if(busy||S.phase!=="swipe")return;x0=e.clientX;dx=0;t0=performance.now();st.setPointerCapture(e.pointerId);$("word").style.transition="none";});
+  st.addEventListener("pointermove",e=>{if(x0===null)return;dx=e.clientX-x0;const w=$("word");
+    w.style.transform="translateX("+dx*.55+"px)";const k=Math.min(1,Math.abs(dx)/110);sideOpacity(dx<0?k:0,dx>0?k:0);
+    w.classList.toggle("yes",dx>70);});
+  const end=()=>{if(x0===null)return;x0=null;const w=$("word");w.style.transition="";
+    const v=Math.abs(dx)/Math.max(1,performance.now()-t0);
+    if(Math.abs(dx)>90||(Math.abs(dx)>36&&v>.55)) decide(dx>0);
+    else{w.style.transform="";w.classList.remove("yes");sideOpacity(0,0);}};
+  st.addEventListener("pointerup",end);st.addEventListener("pointercancel",end);
+}
+function decide(claimed){
+  if(busy||S.phase!=="swipe") return; busy=true; setButtons(false);
+  const item=S.deck[S.i]; if(claimed) S.claimed.push(item.w);
+  const w=$("word"); w.classList.remove("enter");
+  w.classList.add(claimed?"yes":"no"); claimed?sfx.yes():sfx.no();
+  const doCheck=shouldCheck(item,claimed);
+  if(doCheck){ setTimeout(()=>showCheck(item,claimed,advance),reduce?0:420); return; }
+  setTimeout(()=>{w.style.transform="translateX("+(claimed?56:-56)+"px)";w.style.opacity="0";},reduce?0:170);
+  setTimeout(advance,reduce?0:480);
+}
+function advance(){
+  S.i++;
+  const left=S.deck.length-S.i;
+  if(S.i===Math.floor(S.deck.length/2)) note("折り返し");
+  if(left===10) note("残りわずか");
+  if(S.i<S.deck.length){renderWord();return;}
+  $("prog").style.width="100%";
+  const cs=claimedSet(), checked=new Set(S.checked), extra=[];
+  ["ce","ch","ue","uh"].forEach(k=>{
+    let need=TARGET[k]-S.done[k];
+    const pool=shuffle(S.real.filter(x=>!checked.has(x.w)&&key(x,cs.has(x.w))===k));
+    while(need>0&&pool.length){extra.push(pool.pop());need--;}
+  });
+  let total=S.answers.length+extra.length;
+  const rest=shuffle(S.real.filter(x=>!checked.has(x.w)&&!extra.includes(x)));
+  rest.sort((a,b)=>(cs.has(b.w)?1:0)-(cs.has(a.w)?1:0));
+  while(total<N_QUIZ&&rest.length){extra.push(rest.shift());total++;}
+  S.extra=shuffle(extra).map(x=>x.w); S.phase="extra";
+  const w=$("word"); if(w){w.style.opacity="0";}
+  if(S.extra.length) note("最後に、いくつか確認します");
+  setTimeout(nextExtra,S.extra.length?1100:0);
+}
+function nextExtra(){
+  if(!S.extra.length){finish();return;}
+  const w=S.extra.shift(), item=S.real.find(x=>x.w===w);
+  showCheck(item,claimedSet().has(w),nextExtra);
+}
+const KANSUJI=["一","二","三","四"];
+function showCheck(item,claimed,then){
+  S.checked.push(item.w); setButtons(false); sideOpacity(0,0);
+  const st=$("stage"); const w=$("word"); if(w) w.remove();
+  st.querySelectorAll(".check").forEach(x=>x.remove());
+  const others=shuffle(WORDS.filter(x=>x.band===item.band&&x.w!==item.w)).slice(0,3).map(x=>x.def);
+  const opts=shuffle([item.def,...others]);
+  const c=document.createElement("div"); c.className="check";
+  c.innerHTML='<p class="ask">'+(claimed?"ほんとに？　意味を選んでください":"ほんとに知らない？　カンでどうぞ")+'</p>'+
+    '<div class="vw">'+item.w+'</div><ol>'+opts.map((d,i)=>'<li><button type="button" class="opt" id="opt-'+i+'"><span class="n">'+KANSUJI[i]+'</span><span>'+d+'</span></button></li>').join("")+'</ol><p class="res"></p>';
+  st.appendChild(c); sfx.ask();
+  const btns=[...c.querySelectorAll(".opt")];
+  btns.forEach(b=>b.onclick=()=>{
+    const ok=b.lastChild.textContent===item.def;
+    S.answers.push({claimed,band:item.band,ok,w:item.w}); S.done[key(item,claimed)]++;
+    btns.forEach(x=>{x.disabled=true; if(x.lastChild.textContent===item.def)x.classList.add("right"); else if(x!==b)x.classList.add("dim");});
+    if(!ok)b.classList.add("wrong");
+    c.querySelector(".res").textContent=ok?"正解":"残念";
+    ok?sfx.right():sfx.wrong();
+    setTimeout(()=>{c.style.transition="opacity .35s";c.style.opacity="0";setTimeout(then,reduce?0:360);},ok?900:1500);
+  });
+}
+
+async function finish(){
+  S.phase="done";
+  const cs=claimedSet();
+  const r=score({real:S.real,fakes:S.fakes,claimed:cs,answers:S.answers});
+  const man=n=>(Math.round(Math.max(0,n)/1000)/10).toFixed(1);
+  const rangeNum=r.hi>=10000?(man(r.lo)===man(r.hi)?man(r.V):man(r.lo)+"–"+man(r.hi)):
+     (fmtWords(r.lo)===fmtWords(r.hi)?fmtWords(r.V):fmtWords(r.lo)+"–"+fmtWords(r.hi));
+  const unit=r.hi>=10000?"万語":"語";
+  const range=rangeNum+unit;
+  $("r-dan").textContent=r.dan;
+  const numTxt=(Math.round(r.V/100)*100).toLocaleString("ja-JP")+"語";
+  $("r-num").innerHTML=numTxt.replace("語","<small>語</small>");
+  $("r-range").textContent="80%の幅 "+range;
+  $("r-title").textContent=r.title; $("r-comment").textContent=r.comment;
+  if(r.rare){$("b-rare").hidden=false;$("rare-head").textContent=r.rareVerified?"あなたが知っていた最難語":"「知ってる」と答えた最難語";
+    $("r-rare").textContent=r.rare.w;$("r-rare-c").innerHTML="BCCWJの約1億語の中で<br><b>"+r.rare.freq.toLocaleString("ja-JP")+"</b> 回しか出てこない言葉";}
+  else $("b-rare").hidden=true;
+  $("r-badges").innerHTML=r.badges.length?r.badges.map(b=>'<span class="badge">'+b+'</span>').join(""):'<span class="badge none">今回はなし。もう一度挑戦できます</span>';
+  drawRadar($("r-radar"),r.axes);
+  const fooled=S.fakes.filter(x=>cs.has(x.w));
+  $("fake-head").textContent=fooled.length?"「知ってる」と言ったニセ語　"+fooled.length+"語":"ニセ語は、すべて見破りました";
+  $("r-fakes").innerHTML=fooled.length?fooled.map(x=>'<span class="fake">'+x.w+'</span>').join(""):
+    S.fakes.slice(0,5).map(x=>'<span class="fake ok">'+x.w+'</span>').join("");
+  $("r-rows").innerHTML=
+    '<div>「知ってる」と答えた語</div><div>'+S.claimed.length+' / '+S.deck.length+'</div>'+
+    '<div>そのうち本当に知っていた割合（推定）</div><div>'+(r.honest==null?"—":r.honest+"%")+'</div>'+
+    '<div>見破ったニセ語</div><div>'+(r.nFake-r.fa)+' / '+r.nFake+'</div>'+
+    r.axes.map(a=>'<div>'+a.name+'</div><div>'+a.v+'</div>').join("");
+  const SHARE_BASE="https://nakata-ataru.com/voca-check/";
+  const q="?n="+Math.round(r.V/100)*100+(r.rare?"&w="+encodeURIComponent(r.rare.w)+"&f="+r.rare.freq+(r.rareVerified?"":"&u=1"):"");
+  const URL_=SHARE_BASE+"r/d"+r.danIdx+"t"+r.titleIdx+"/"+q;
+  const text="ボキャチェキで「ボキャ"+r.dan+"」でした\n見てわかる二字熟語 約"+numTxt+"\n"+
+    (r.rare?(r.rareVerified?"知っていた最難語「":"最難語「")+r.rare.w+"」（1億語に"+r.rare.freq+"回）\n":"")+
+    "称号「"+r.title+"」"+(r.badges.length?"\n"+r.badges.map(b=>"［"+b+"］").join(""):"")+
+    "\nあなたは何段？ #ボキャチェキ";
+  $("r-text").value=text; $("r-text").hidden=true; $("copy-msg").textContent="";
+  $("b-x").href="https://twitter.com/intent/tweet?text="+encodeURIComponent(text)+"&url="+encodeURIComponent(URL_);
+  $("r-text").dataset.url=URL_;
+  show("s-result");
+  try{await Promise.all([document.fonts.load('800 40px "Shippori Mincho"'),document.fonts.load('400 20px "Zen Kaku Gothic New"'),document.fonts.load('300 40px "Jost"')]);}catch(e){}
+  $("r-card").src=drawCard(r,numTxt);
+}
+function radarPts(cx,cy,R,n,i,s){const a=-Math.PI/2+i*2*Math.PI/n;return[cx+Math.cos(a)*R*s,cy+Math.sin(a)*R*s];}
+function drawRadar(svg,axes){
+  const cx=200,cy=176,R=118,n=axes.length; const NS="http://www.w3.org/2000/svg"; let h="";
+  [.25,.5,.75,1].forEach(s=>{h+='<polygon points="'+axes.map((_,i)=>radarPts(cx,cy,R,n,i,s).join(",")).join(" ")+'" fill="none" stroke="var(--hair)" stroke-width="1"/>';});
+  axes.forEach((_,i)=>{const[x,y]=radarPts(cx,cy,R,n,i,1);h+='<line x1="'+cx+'" y1="'+cy+'" x2="'+x+'" y2="'+y+'" stroke="var(--hair)" stroke-width="1"/>';});
+  const P=axes.map((a,i)=>radarPts(cx,cy,R,n,i,Math.max(.02,a.v/100)));
+  h+='<polygon points="'+P.map(p=>p.join(",")).join(" ")+'" fill="rgba(212,38,28,.08)" stroke="var(--red)" stroke-width="1.5" stroke-linejoin="round">'+
+     (reduce?'':'<animate attributeName="opacity" from="0" to="1" dur=".8s"/>')+'</polygon>';
+  P.forEach(p=>{h+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="2.6" fill="var(--red)"/>';});
+  axes.forEach((a,i)=>{const[x,y]=radarPts(cx,cy,R,n,i,1.2);
+    h+='<text x="'+x+'" y="'+(y-2)+'" text-anchor="middle" font-family="var(--gothic)" font-size="12" letter-spacing="2" fill="var(--ink)">'+a.name+'</text>'+
+       '<text x="'+x+'" y="'+(y+16)+'" text-anchor="middle" font-family="var(--latin)" font-size="13" fill="var(--gray)">'+a.v+'</text>';});
+  svg.innerHTML=h;
+}
+function vtext(g,str,x,y,size,gap){[...str].forEach((ch,i)=>{g.fillText(ch,x,y+i*size*(1+gap));});}
+function drawCard(r,numTxt){
+  const W=1080,H=1350,cv=document.createElement("canvas");cv.width=W;cv.height=H;
+  const g=cv.getContext("2d"); const css=getComputedStyle(document.documentElement); const t=n=>css.getPropertyValue(n).trim();
+  const paper=t("--paper"),ink=t("--ink"),gray=t("--gray"),hair=t("--hair"),red=t("--red");
+  const M='"Shippori Mincho",serif',G='"Zen Kaku Gothic New",sans-serif',L='"Jost",sans-serif';
+  const line=(x1,y1,x2,y2,c,w)=>{g.strokeStyle=c||hair;g.lineWidth=w||2;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();};
+  const pad=84;
+  g.fillStyle=paper;g.fillRect(0,0,W,H);
+  g.textBaseline="alphabetic";g.fillStyle=gray;g.font="400 24px "+L;g.fillText("V O C A B U L A R Y   C H E C K",pad,110);
+  g.font="400 24px "+G;g.textAlign="right";g.fillText("日本語語彙力テスト（？）",W-pad,110);g.textAlign="left";
+  line(pad,140,W-pad,140,ink,2);
+  // 段位（縦組み・右）
+  const dan=r.dan, ds=Math.min(230,Math.floor(560/([...dan].length*1.08)));
+  g.fillStyle=ink;g.font="800 "+ds+"px "+M;g.textBaseline="top";g.textAlign="center";
+  vtext(g,dan,W-pad-ds/2,196,ds,.08);
+  g.textAlign="left";
+  g.fillStyle=gray;g.font="400 26px "+G;g.fillText("ボキャ段位",pad,200);
+  g.fillStyle=ink;g.font="300 128px "+L;g.fillText(numTxt.replace("語",""),pad,250);
+  const wn=g.measureText(numTxt.replace("語","")).width;g.font="400 40px "+G;g.fillText("語",pad+wn+12,330);
+  g.fillStyle=gray;g.font="400 24px "+G;g.fillText("見てわかる二字熟語の推定数",pad,404);
+  g.fillText("（BCCWJによく出る26,557語のうち）",pad,440);
+  // 称号
+  g.fillStyle=gray;g.font="400 26px "+G;g.fillText("称号",pad,520);
+  g.fillStyle=ink;g.font="800 64px "+M;g.fillText(r.title,pad,560);
+  line(pad,690,W-pad,690);
+  // 最難語
+  if(r.rare){
+    g.fillStyle=gray;g.font="400 26px "+G;g.fillText(r.rareVerified?"知っていた最難語":"「知ってる」と答えた最難語",pad,728);
+    g.fillStyle=ink;g.font="800 150px "+M;g.fillText(r.rare.w,pad,776);
+  }
+  line(pad,980,W-pad,980);
+  // バッジ
+  let bx=pad,by=1018; g.font="500 26px "+G;
+  (r.badges.length?r.badges:[]).forEach(b=>{const w=g.measureText(b).width+44; if(bx+w>W-pad){bx=pad;by+=70;}
+    g.strokeStyle=red;g.lineWidth=2;g.strokeRect(bx,by,w,52);g.fillStyle=red;g.fillText(b,bx+22,by+12);bx+=w+16;});
+  // 小さなレーダー（右下）
+  const cx=W-pad-150,cy=1100,R=72,n=r.axes.length;
+  if(by<=1018){
+    g.lineWidth=2;g.strokeStyle=hair;
+    [.5,1].forEach(s=>{g.beginPath();for(let i=0;i<n;i++){const[x,y]=radarPts(cx,cy,R,n,i,s);i?g.lineTo(x,y):g.moveTo(x,y);}g.closePath();g.stroke();});
+    g.beginPath();r.axes.forEach((a,i)=>{const[x,y]=radarPts(cx,cy,R,n,i,Math.max(.03,a.v/100));i?g.lineTo(x,y):g.moveTo(x,y);});g.closePath();
+    g.fillStyle="rgba(212,38,28,.1)";g.fill();g.strokeStyle=red;g.lineWidth=3;g.stroke();
+    g.textAlign="center";g.textBaseline="middle";g.fillStyle=gray;g.font="400 22px "+G;
+    r.axes.forEach((a,i)=>{const[x,y]=radarPts(cx,cy,R,n,i,1.42);g.fillText(a.name,x,y);});
+    g.textAlign="left";g.textBaseline="top";
+  }
+  if(!r.badges.length){g.fillStyle=gray;g.font="400 26px "+G;g.fillText("見破ったニセ語",pad,1040);
+    g.fillStyle=ink;g.font="300 72px "+L;g.fillText((r.nFake-r.fa)+" / "+r.nFake,pad,1080);}
+  line(pad,H-130,W-pad,H-130,ink,2);
+  g.textBaseline="alphabetic";g.fillStyle=ink;g.font="500 30px "+G;g.fillText("あなたは何段？",pad,H-76);
+  g.textAlign="right";g.fillStyle=red;g.font="500 30px "+G;g.fillText("#ボキャチェキ",W-pad,H-76);
+  return cv.toDataURL("image/png");
+}
+$("b-start").onclick=newGame;
+$("b-retry").onclick=newGame;
+$("b-yes").onclick=()=>decide(true);
+$("b-no").onclick=()=>decide(false);
+$("b-snd").onclick=()=>{soundOn=!soundOn;$("b-snd").textContent=soundOn?"音　あり":"音　なし";$("b-snd").setAttribute("aria-pressed",String(soundOn));};
+document.addEventListener("keydown",e=>{
+  if($("s-play").hidden||busy||!S||S.phase!=="swipe") return;
+  if(e.key==="ArrowRight"){e.preventDefault();decide(true);}
+  if(e.key==="ArrowLeft"){e.preventDefault();decide(false);}
+});
+$("b-copy").onclick=async()=>{
+  const t=$("r-text").value+"\n"+$("r-text").dataset.url;
+  try{await navigator.clipboard.writeText(t);$("copy-msg").textContent="コピーしました";}
+  catch(e){$("r-text").hidden=false;$("r-text").select();$("copy-msg").textContent="自動でコピーできませんでした。下の文を選んでコピーしてください";}
+};
+}
+if(typeof module!=="undefined") module.exports={score,estimate,normInv,fmtWords,WORDS,FAKES,shuffle};
+</script>
+</body>
+</html>
